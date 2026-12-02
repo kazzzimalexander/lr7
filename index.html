@@ -1,134 +1,200 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8">
-  <link rel="stylesheet" href="style.css">
-  <title>В кого більше число</title>
+<meta charset="UTF-8">
+<title>Гра 21</title>
 </head>
 <body>
 <script>
-  const container = document.createElement("div");
-  container.className = "container";
+document.body.style.cssText = `
+  margin: 0;
+  height: 100vh;
+  background: radial-gradient(circle at center, #121212, #000000);
+  color: #fff;
+  font-family: 'Segoe UI', sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+`;
 
-  const userBox = document.createElement("div");
-  userBox.className = "player-box";
+const container = document.createElement("div");
+container.style.cssText = `
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 90%;
+  max-width: 1200px;
+  text-align: center;
+`;
 
-  const userLabel = document.createElement("div");
-  userLabel.className = "label";
+function createPlayerBox(name) {
+  const box = document.createElement("div");
+  box.style.cssText = "flex:1;text-align:center;";
 
-  const userScore = document.createElement("div");
-  userScore.className = "score";
-  userScore.textContent = "0";
+  const label = document.createElement("h2");
+  label.textContent = name;
 
-  const userNumber = document.createElement("div");
-  userNumber.className = "number";
+  const score = document.createElement("div");
+  score.style.cssText = `
+    background:#ff006e;
+    display:inline-block;
+    padding:10px 20px;
+    border-radius:10px;
+    font-size:22px;
+    font-weight:bold;
+    margin-bottom:10px;
+  `;
+  score.textContent = "0";
 
-  userBox.append(userLabel, userScore, userNumber);
+  const cardWrap = document.createElement("div");
+  cardWrap.style.cssText = "height: 185px; margin-top: 10px;";
 
-  const centerBox = document.createElement("div");
-  centerBox.className = "center-box";
+  const cardImg = document.createElement("img");
+  cardImg.style.cssText = `
+    height:180px;
+    border-radius:12px;
+    box-shadow:0 0 20px rgba(255,255,255,0.3);
+    transition: transform 0.3s;
+    display: none;
+    margin: 0 auto;
+  `;
 
-  const generateButton = document.createElement("button");
-  generateButton.textContent = "Generate";
+  cardWrap.append(cardImg);
+  box.append(label, score, cardWrap);
+  return { box, label, score, cardImg };
+}
 
-  const roundResult = document.createElement("div");
-  roundResult.className = "result";
+const player = createPlayerBox("Я");
+const computer = createPlayerBox("Computer");
 
-  centerBox.append(generateButton, roundResult);
+const centerBox = document.createElement("div");
+centerBox.style.cssText = "text-align:center;flex:1;";
 
-  const computerBox = document.createElement("div");
-  computerBox.className = "player-box";
+const info = document.createElement("div");
+info.textContent = "Раунд 1";
+info.style.cssText = "font-size:20px;margin-bottom:15px;";
 
-  const computerLabel = document.createElement("div");
-  computerLabel.className = "label";
-  computerLabel.textContent = "Computer";
+const button = document.createElement("button");
+button.textContent = "Витягнути карту";
+button.style.cssText = `
+  background:#00b4d8;
+  color:white;
+  font-size:22px;
+  padding:12px 35px;
+  border:none;
+  border-radius:15px;
+  cursor:pointer;
+  transition:0.3s;
+`;
+button.onmouseover = () => (button.style.background = "#0077b6");
+button.onmouseleave = () => (button.style.background = "#00b4d8");
 
-  const computerScore = document.createElement("div");
-  computerScore.className = "score";
-  computerScore.textContent = "0";
+const result = document.createElement("div");
+result.style.cssText = "margin-top:20px;font-size:20px;font-weight:bold;";
 
-  const computerNumber = document.createElement("div");
-  computerNumber.className = "number";
+centerBox.append(info, button, result);
+container.append(player.box, centerBox, computer.box);
+document.body.append(container);
 
-  computerBox.append(computerLabel, computerScore, computerNumber);
+const cardFiles = [
+  "6D","6H","6S","6C",
+  "7D","7H","7S","7C",
+  "8D","8H","8S","8C",
+  "9D","9H","9S","9C",
+  "0D","0H","0S","0C",
+  "JD","JH","JS","JC",
+  "QD","QH","QS","QC",
+  "KD","KH","KS","KC",
+  "AD","AH","AS","AC"
+];
 
-  container.append(userBox, centerBox, computerBox);
-  document.body.appendChild(container);
+function getCardValue(code) {
+  if (code.startsWith("A")) return 11;
+  if (code.startsWith("K")) return 4;
+  if (code.startsWith("Q")) return 3;
+  if (code.startsWith("J")) return 2;
+  if (code.startsWith("0")) return 10;
+  return parseInt(code); // 6–9
+}
 
-  let playerName = prompt("Введіть ваше ім'я:");
-  if (!playerName || playerName.trim() == "") playerName = "User";
-  userLabel.textContent = playerName;
+function drawRandomCard() {
+  const index = Math.floor(Math.random() * cardFiles.length);
+  const code = cardFiles[index];
 
-  let userWins = 0;
-  let computerWins = 0;
-  let gameFinished = false;
+  return {
+    img: `https://deckofcardsapi.com/static/img/${code}.png`,
+    value: getCardValue(code)
+  };
+}
 
-  const getRandomNumber = () => Math.floor(Math.random() * 10) + 1;
+let playerName = prompt("Введіть ваше ім’я:") || "User";
+player.label.textContent = playerName;
 
-  function playRound() {
-    if (gameFinished) return;
+let playerSum = 0;
+let computerSum = 0;
+let round = 1;
+let gameOver = false;
 
-    const userValue = getRandomNumber();
-    const computerValue = getRandomNumber();
+function playRound() {
+  if (gameOver) return;
 
-    userNumber.textContent = userValue;
-    computerNumber.textContent = computerValue;
+  const playerCard = drawRandomCard();
+  const computerCard = drawRandomCard();
 
-    if (userValue > computerValue) {
-      userWins++;
-      roundResult.textContent = `${playerName} виграв цей раунд!`;
-      roundResult.style.color = "green";
-    } else if (computerValue > userValue) {
-      computerWins++;
-      roundResult.textContent = "Комп’ютер виграв цей раунд!";
-      roundResult.style.color = "red";
-    } else {
-      roundResult.textContent = "Нічия!";
-      roundResult.style.color = "orange";
-    }
+  player.cardImg.src = playerCard.img;
+  player.cardImg.style.display = "block";
+  
+  computer.cardImg.src = computerCard.img;
+  computer.cardImg.style.display = "block";
 
-    userScore.textContent = userWins;
-    computerScore.textContent = computerWins;
+  playerSum += playerCard.value;
+  computerSum += computerCard.value;
 
-    if (userWins == 3 || computerWins == 3) {
-      gameFinished = true;
+  player.score.textContent = playerSum;
+  computer.score.textContent = computerSum;
 
-      let winner;
-      if (userWins == computerWins) {
-        winner = "Нічия!";
-      } else if (userWins > computerWins) {
-        winner = `${playerName} переміг у грі!`;
-      } else {
-        winner = "Комп’ютер переміг у грі!";
-      }
+  info.textContent = `Раунд ${round}`;
+  round++;
 
-      setTimeout(() => {
-        alert(`Гра завершена!\n${winner}`);
-        generateButton.textContent = "Play Again";
-        generateButton.style.background = "#00cc66";
-        roundResult.textContent = "Гра завершена!";
-        roundResult.style.color = "#000";
-      }, 100);
-    }
+  if (playerSum >= 21 || computerSum >= 21) {
+    gameOver = true;
+    let message = "";
+
+    if (playerSum > 21 && computerSum > 21) message = "Нічия — обидва перевищили 21!";
+    else if (playerSum > 21) message = "Комп’ютер переміг!";
+    else if (computerSum > 21) message = `${playerName} переміг!`;
+    else if (playerSum === computerSum) message = "Нічия!";
+    else if (playerSum > computerSum) message = `${playerName} переміг!`;
+    else message = "Комп’ютер переміг!";
+
+    result.textContent = `Гра завершена: ${message}`;
+    button.textContent = "Почати знову";
+    button.style.background = "#38b000";
   }
+}
 
-  function resetGame() {
-    userWins = 0;
-    computerWins = 0;
-    gameFinished = false;
-    userScore.textContent = "0";
-    computerScore.textContent = "0";
-    userNumber.textContent = "";
-    computerNumber.textContent = "";
-    roundResult.textContent = "";
-    generateButton.textContent = "Generate";
-    generateButton.style.background = "limegreen";
-  }
+function resetGame() {
+  playerSum = 0;
+  computerSum = 0;
+  round = 1;
+  gameOver = false;
+  player.score.textContent = "0";
+  computer.score.textContent = "0";
+  player.cardImg.style.display = "none";
+  computer.cardImg.style.display = "none";
+  player.cardImg.removeAttribute("src");
+  computer.cardImg.removeAttribute("src");
+  info.textContent = "Раунд 1";
+  result.textContent = "";
+  button.textContent = "Витягнути карту";
+  button.style.background = "#00b4d8";
+}
 
-  generateButton.addEventListener("click", () => {
-    if (gameFinished) resetGame();
-    else playRound();
-  });
+button.onclick = () => {
+  if (gameOver) resetGame();
+  else playRound();
+};
 </script>
 </body>
 </html>
+
